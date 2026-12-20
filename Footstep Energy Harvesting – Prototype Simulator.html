@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Footstep Energy Harvesting – Prototype Simulator</title>
+<meta name="claude:search" content="Interactive simulator of a footstep energy harvesting prototype using piezoelectric discs. Press light or firm steps on a tile platform and watch voltage, capacitor charge, Arduino Nano A0 reading, LCD and LED respond. Team Tech Sparks, KPRIET.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);--bg:#f4f7fb;--card:#fff;--tx:#14233a;--mut:#5b6b82;--ac:#1f6fb5;--bd:#d5dee9;--disc:#d9b44a;--lcd:#2d6cdf;--lcdtx:#e8f1ff}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1722;--card:#18222f;--tx:#e6edf6;--mut:#93a3b8;--ac:#5aa9ec;--bd:#2c3a4d;--disc:#c9a43e}}
+*{box-sizing:border-box}html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--tx);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding:16px;max-width:980px;margin-inline:auto}
+h1{font-size:1.25rem;margin:0 0 2px}p.s{margin:0 0 12px;color:var(--mut);font-size:.9rem}
+.badge{display:inline-block;background:#fff3cd;color:#664d03;border-radius:6px;padding:3px 8px;font-size:.78rem;margin-bottom:12px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}@media(max-width:720px){.grid{grid-template-columns:1fr}}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:14px}
+h2{font-size:.95rem;margin:0 0 10px}
+.plat{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;padding:14px;border-radius:10px;background:var(--bg);border:2px dashed var(--bd);cursor:pointer;user-select:none;touch-action:manipulation}
+.disc{aspect-ratio:1;border-radius:50%;background:var(--disc);border:2px solid #0003;transition:transform .08s,box-shadow .2s}
+.plat.hit .disc{transform:scale(.85);box-shadow:0 0 14px 4px #ffd24a}
+button{font:inherit;border:1px solid var(--ac);background:var(--ac);color:#fff;border-radius:8px;padding:9px 14px;cursor:pointer;margin:10px 6px 0 0}
+button.o{background:transparent;color:var(--ac)}
+.lcd{background:var(--lcd);color:var(--lcdtx);font-family:ui-monospace,Menlo,Consolas,monospace;border-radius:6px;padding:10px 12px;font-size:1.05rem;line-height:1.5;border:3px solid #0004}
+.row{display:flex;gap:10px;align-items:center;margin-top:12px;flex-wrap:wrap}
+.led{width:22px;height:22px;border-radius:50%;background:#5a1a1a;border:1px solid #0005;transition:all .15s}.led.on{background:#ff3b30;box-shadow:0 0 12px 4px #ff3b30aa}
+.bar{height:14px;background:var(--bg);border:1px solid var(--bd);border-radius:7px;overflow:hidden;flex:1;min-width:120px}.bar i{display:block;height:100%;width:0;background:var(--ac);transition:width .1s}
+.st{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px;text-align:center}.st div{background:var(--bg);border-radius:8px;padding:8px}.st b{display:block;font-size:1.05rem}.st span{font-size:.75rem;color:var(--mut)}
+canvas{width:100%;height:150px;display:block;margin-top:8px;border:1px solid var(--bd);border-radius:8px;background:var(--bg)}
+table{width:100%;border-collapse:collapse;font-size:.88rem}th,td{padding:6px 8px;border-bottom:1px solid var(--bd);text-align:left}th{color:var(--mut)}
+label{font-size:.85rem;color:var(--mut)}input[type=range]{width:100%}
+.flow{font-size:.82rem;color:var(--mut);margin-top:8px}
+</style></head><body>
+<h1>Footstep Energy Harvesting – Prototype Simulator</h1>
+<p class="s">Team Tech Sparks · KPR Institute of Engineering and Technology</p>
+<div class="badge">Simulation only – values are illustrative, not measured. Record real readings with your multimeter.</div>
+<div class="grid">
+<div class="card"><h2>1. Footstep platform (piezo disc array)</h2>
+<div class="plat" id="plat" title="Click or tap to step"></div>
+<label>Number of discs: <b id="nv">12</b></label><input type="range" id="nd" min="4" max="12" value="12">
+<button id="bl">Light step</button><button id="bf">Firm step</button><button id="ba" class="o">Auto-walk: off</button><button id="br" class="o">Reset</button>
+<div class="flow">Footstep → Piezo discs → Resistor + capacitor → Arduino Nano (A0) → LCD</div></div>
+<div class="card"><h2>2. Arduino Nano + LCD + LED</h2>
+<div class="lcd"><div>Voltage: <span id="lv">0.00</span> V</div><div>Peak:    <span id="lp">0.00</span> V</div></div>
+<div class="row"><div class="led" id="led"></div><span style="font-size:.85rem">LED indicator (on when stored voltage &gt; 2.0 V)</span></div>
+<div class="row"><span style="font-size:.85rem">Capacitor charge</span><div class="bar"><i id="cb"></i></div></div>
+<div class="st"><div><b id="sc">0</b><span>Steps</span></div><div><b id="adc">0</b><span>ADC (0–1023)</span></div><div><b id="en">0.0</b><span>Stored µJ</span></div></div>
+<canvas id="cv" width="600" height="150"></canvas></div>
+<div class="card" style="grid-column:1/-1"><h2>3. Observation table (auto-filled from this simulation)</h2>
+<table><tr><th>Test condition</th><th>Voltage reading (V)</th><th>Remarks</th></tr>
+<tr><td>No footstep</td><td id="o0">0.00</td><td>Baseline reading</td></tr>
+<tr><td>Light step</td><td id="o1">–</td><td>Simulated peak value</td></tr>
+<tr><td>Firm step</td><td id="o2">–</td><td>Simulated peak value</td></tr></table>
+<p class="flow">Model: peak voltage rises with force and disc count (not linearly); capacitor (100 µF assumed) charges from each pulse and slowly leaks; A0 input is clamped at 5 V, as protection would do. Energy = ½CV².</p></div>
+</div>
+<script>
+var N=12,V=0,pulse=0,peak=0,steps=0,hist=[],auto=null,C=100e-6,hit;
+var $=function(i){return document.getElementById(i)},plat=$('plat');
+function build(){plat.innerHTML='';for(var i=0;i<12;i++){var d=document.createElement('div');d.className='disc';d.style.opacity=i<N?1:.25;plat.appendChild(d)}}
+build();
+function step(f){
+ var base=(f==2?3.6:1.6)*(0.55+0.07*N)*(0.85+Math.random()*0.3);
+ var v=Math.min(base,5);pulse=Math.max(pulse,v);peak=Math.max(peak,v);steps++;
+ $('o'+f).textContent=v.toFixed(2);
+ plat.classList.add('hit');clearTimeout(hit);hit=setTimeout(function(){plat.classList.remove('hit')},120);
+}
+function tick(){
+ if(pulse>V)V+=(pulse-V)*0.3;
+ pulse*=0.9;V-=V*0.004;if(V<0.005)V=0;
+ var a=Math.min(V,5);
+ $('lv').textContent=a.toFixed(2);$('lp').textContent=peak.toFixed(2);
+ $('sc').textContent=steps;$('adc').textContent=Math.round(a/5*1023);
+ $('en').textContent=(0.5*C*a*a*1e6).toFixed(1);
+ $('cb').style.width=(a/5*100)+'%';$('led').className='led'+(a>2?' on':'');
+ hist.push(a);if(hist.length>300)hist.shift();draw();
+ requestAnimationFrame(tick);
+}
+function draw(){
+ var c=$('cv'),x=c.getContext('2d'),w=c.width,h=c.height,s=getComputedStyle(document.documentElement);
+ x.clearRect(0,0,w,h);x.strokeStyle=s.getPropertyValue('--bd');x.lineWidth=1;
+ for(var g=1;g<5;g++){x.beginPath();x.moveTo(0,h*g/5);x.lineTo(w,h*g/5);x.stroke()}
+ x.strokeStyle=s.getPropertyValue('--ac');x.lineWidth=2;x.beginPath();
+ for(var i=0;i<hist.length;i++){var px=i/300*w,py=h-hist[i]/5*(h-8)-4;i?x.lineTo(px,py):x.moveTo(px,py)}
+ x.stroke();x.fillStyle=s.getPropertyValue('--mut');x.font='12px sans-serif';x.fillText('Stored voltage (0–5 V) over time',8,14);
+}
+plat.onclick=function(){step(1)};
+$('bl').onclick=function(){step(1)};$('bf').onclick=function(){step(2)};
+$('nd').oninput=function(){N=+this.value;$('nv').textContent=N;build()};
+$('ba').onclick=function(){if(auto){clearInterval(auto);auto=null;this.textContent='Auto-walk: off'}else{auto=setInterval(function(){step(Math.random()<.5?1:2)},650);this.textContent='Auto-walk: on'}};
+$('br').onclick=function(){V=0;pulse=0;peak=0;steps=0;hist=[];$('o1').textContent='–';$('o2').textContent='–'};
+tick();
+</script></body></html>
